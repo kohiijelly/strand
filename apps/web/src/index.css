@@ -1,0 +1,1727 @@
+/* --------------------------------------------------------------------------
+ * Strand — Green Tech / Hacker Terminal theme.
+ *
+ * Conventions:
+ *   - Surfaces use the --bg / --panel / --panel-2 / --surface-elev tokens.
+ *   - Borders are phosphor-tinted (--border / --border-bright). 1px standard,
+ *     2px on emphasis (focused, active CTA, deck stripe).
+ *   - --phosphor is reserved for "live" UI: CTAs, focus, status OK, brand
+ *     glow. --cyan identifies deck B; --amber remains for state warnings
+ *     (transport paused state, code-example highlight).
+ *   - border-radius is 0 everywhere except round disc parts (vinyl rings).
+ *   - Typography is monospace top-to-bottom. Numbers use tabular-nums.
+ *   - Subtle CRT scanline overlay sits over the viewport via body::before.
+ * ------------------------------------------------------------------------ */
+
+:root {
+  color-scheme: dark;
+
+  /* surfaces */
+  --bg: #050805;
+  --panel: #0a0f0a;
+  --panel-2: #0e1410;
+  --surface-elev: #121a13;
+
+  /* lines */
+  --border: #1a3a22;
+  --border-bright: #2f7a44;
+
+  /* text */
+  --text: #b9f5c1;
+  --text-bright: #d8ffe0;
+  --text-dim: #4f7d57;
+  --text-mute: #2b4a32;
+
+  /* accents */
+  --phosphor: #39ff14;
+  --phosphor-soft: #6cff7a;
+  --phosphor-glow: rgba(57, 255, 20, 0.35);
+  --phosphor-faint: rgba(57, 255, 20, 0.12);
+  --amber: #ffb000;
+  --amber-glow: rgba(255, 176, 0, 0.32);
+  --amber-faint: rgba(255, 176, 0, 0.1);
+  /* Electric cyan — deck B identity colour. Same role and intensity as the
+     phosphor green for deck A, just a different hue so the two decks read
+     as distinct without breaking the green-tech aesthetic. */
+  --cyan: #08f7fe;
+  --cyan-glow: rgba(8, 247, 254, 0.32);
+  --cyan-faint: rgba(8, 247, 254, 0.1);
+  --danger: #ff3535;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'JetBrains Mono', 'IBM Plex Mono', ui-monospace,
+    SFMono-Regular, Menlo, Consolas, monospace;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow: hidden;
+  /* Numbers should always be tabular so timestamps don't jitter. */
+  font-variant-numeric: tabular-nums;
+}
+
+/* CRT scanline overlay — full viewport, behind nothing interactive. The
+   gradient produces 1-pixel-tall faint phosphor lines every 3 px. Kept low
+   enough opacity that the editor and console remain comfortable to read. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1000;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 2px,
+    rgba(57, 255, 20, 0.025) 3px
+  );
+  mix-blend-mode: screen;
+}
+
+/* Common element resets so the green theme is consistent everywhere. */
+input,
+button,
+select,
+textarea {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+  background: transparent;
+  border-radius: 0;
+}
+
+::selection {
+  background: var(--phosphor);
+  color: var(--bg);
+}
+
+/* Custom scrollbars — slim, phosphor-tinted, matches the aesthetic. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-bright) transparent;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border: 1px solid var(--border-bright);
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--border-bright);
+}
+
+/* ------------------------------------------------------------------------ */
+/* keyframes                                                                  */
+/* ------------------------------------------------------------------------ */
+
+@keyframes blink {
+  0%, 49% {
+    opacity: 1;
+  }
+  50%, 100% {
+    opacity: 0;
+  }
+}
+
+/* ASCII spinner — content frames cycle through |, /, -, \. Used by the
+   processing card's label and any "loading" indicator we surface. */
+@keyframes spin8 {
+  0%, 12.4% {
+    content: '|';
+  }
+  12.5%, 24.9% {
+    content: '/';
+  }
+  25%, 37.4% {
+    content: '-';
+  }
+  37.5%, 49.9% {
+    content: '\\';
+  }
+  50%, 62.4% {
+    content: '|';
+  }
+  62.5%, 74.9% {
+    content: '/';
+  }
+  75%, 87.4% {
+    content: '-';
+  }
+  87.5%, 100% {
+    content: '\\';
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .caret-blink,
+  .ascii-spinner::before {
+    animation: none !important;
+  }
+  body::before {
+    /* No animation lives on the scanline today, but keep this in case we
+       ever add one — a static line set is fine for reduced-motion. */
+    opacity: 0.5;
+  }
+}
+
+/* ------------------------------------------------------------------------ */
+/* shell layout                                                               */
+/* ------------------------------------------------------------------------ */
+
+.app {
+  height: 100vh;
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  min-height: 0;
+}
+
+.app__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.app__brand-block {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.app__brand {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  margin: 0;
+  color: var(--phosphor);
+  text-transform: lowercase;
+  text-shadow: 0 0 1px var(--phosphor), 0 0 8px var(--phosphor-glow);
+}
+
+/* The single phosphor block cursor that follows the wordmark, blinking like
+   an old CRT prompt. */
+.caret-blink {
+  display: inline-block;
+  margin-left: 4px;
+  color: var(--phosphor);
+  animation: blink 1.1s steps(1) infinite;
+  text-shadow: 0 0 4px var(--phosphor-glow);
+}
+
+.app__sub {
+  font-size: 11px;
+  color: var(--text-dim);
+  letter-spacing: 0.05em;
+}
+
+.app__topbar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: 3fr 1fr;
+  min-height: 0;
+  overflow: hidden;
+}
+
+@media (max-width: 900px) {
+  .workspace {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr auto;
+  }
+}
+
+/* ------------------------------------------------------------------------ */
+/* URL input                                                                  */
+/* ------------------------------------------------------------------------ */
+
+.urlbar {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 6px;
+  align-items: center;
+}
+
+.urlbar__deck {
+  background: var(--panel);
+  color: var(--text-bright);
+  border: 1px solid var(--border);
+  padding: 8px 10px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  transition: border-color 100ms ease, color 100ms ease;
+}
+
+.urlbar__deck:hover {
+  border-color: var(--border-bright);
+}
+
+.urlbar__deck:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.urlbar__input {
+  width: 100%;
+  background: var(--panel-2);
+  color: var(--text-bright);
+  border: 1px solid var(--border);
+  padding: 9px 12px;
+  font-size: 12px;
+  outline: none;
+  transition: border-color 100ms ease, box-shadow 100ms ease;
+  caret-color: var(--phosphor);
+}
+
+.urlbar__input::placeholder {
+  color: var(--text-mute);
+}
+
+.urlbar__input:focus {
+  border-color: var(--phosphor);
+  box-shadow: 0 0 0 1px var(--phosphor), 0 0 12px var(--phosphor-glow);
+}
+
+.urlbar__input:disabled {
+  opacity: 0.5;
+}
+
+.urlbar__btn {
+  background: transparent;
+  color: var(--phosphor);
+  border: 1px solid var(--phosphor);
+  padding: 8px 14px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 100ms ease, color 100ms ease,
+    box-shadow 100ms ease, text-shadow 100ms ease;
+}
+
+.urlbar__btn:hover:not(:disabled) {
+  background: var(--phosphor);
+  color: var(--bg);
+  box-shadow: 0 0 0 1px var(--phosphor), 0 0 14px var(--phosphor-glow);
+}
+
+.urlbar__btn:active:not(:disabled) {
+  background: var(--phosphor-soft);
+}
+
+.urlbar__btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.urlbar__btn--ghost {
+  color: var(--text-dim);
+  border-color: var(--border);
+}
+
+.urlbar__btn--ghost:hover:not(:disabled) {
+  background: transparent;
+  color: var(--text-bright);
+  border-color: var(--border-bright);
+  box-shadow: none;
+}
+
+.urlbar__error {
+  grid-column: 1 / -1;
+  padding: 6px 10px;
+  background: rgba(255, 53, 53, 0.06);
+  border: 1px solid rgba(255, 53, 53, 0.4);
+  color: var(--danger);
+  font-size: 11px;
+  word-break: break-word;
+}
+
+.urlbar__error::before {
+  content: '[ERR] ';
+  color: var(--danger);
+  font-weight: 700;
+}
+
+/* ------------------------------------------------------------------------ */
+/* processing card                                                            */
+/* ------------------------------------------------------------------------ */
+
+.processing-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.processing {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+}
+
+.processing__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.processing__label {
+  color: var(--text-bright);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.processing__label::before {
+  /* ASCII spinner — animates between |, /, -, \. */
+  content: '|';
+  display: inline-block;
+  width: 1ch;
+  color: var(--phosphor);
+  text-shadow: 0 0 4px var(--phosphor-glow);
+  animation: spin8 800ms steps(1) infinite;
+}
+
+.processing__pct {
+  color: var(--phosphor);
+  font-weight: 700;
+}
+
+/* ASCII progress bar — the inline characters live in JSX (.processing__bar
+   renders the [████░░░░] string). The colours below make it read as a
+   terminal gauge. */
+.processing__bar {
+  font-family: inherit;
+  letter-spacing: 0;
+  color: var(--text-mute);
+  font-size: 12px;
+  line-height: 1;
+}
+
+.processing__bar-fill {
+  color: var(--phosphor);
+  text-shadow: 0 0 6px var(--phosphor-glow);
+}
+
+.processing__hint {
+  font-size: 10px;
+  color: var(--text-dim);
+}
+
+/* ------------------------------------------------------------------------ */
+/* resume prompt                                                              */
+/* ------------------------------------------------------------------------ */
+
+.resume {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  background: var(--panel);
+  border: 1px solid var(--phosphor);
+  box-shadow: 0 0 12px var(--phosphor-glow);
+}
+
+.resume__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.resume__text strong {
+  font-size: 11px;
+  color: var(--phosphor);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-shadow: 0 0 4px var(--phosphor-glow);
+}
+
+.resume__text strong::before {
+  content: '? ';
+  color: var(--text-dim);
+}
+
+.resume__hint {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.resume__actions {
+  display: flex;
+  gap: 6px;
+}
+
+/* ------------------------------------------------------------------------ */
+/* editor pane                                                                */
+/* ------------------------------------------------------------------------ */
+
+.workspace__editor {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-width: 0;
+  min-height: 0;
+  border-right: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.workspace__editor-head {
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--phosphor);
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border);
+  text-shadow: 0 0 4px var(--phosphor-glow);
+}
+
+.workspace__editor-head::before {
+  content: ':: ';
+  color: var(--text-dim);
+}
+
+.workspace__editor-head::after {
+  content: ' ::';
+  color: var(--text-dim);
+}
+
+.workspace__editor-body {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  background: #050805;
+  overflow: hidden;
+}
+
+.workspace__editor-foot {
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+  padding: 8px 12px;
+  max-height: 55vh;
+  min-width: 0;
+  /* The foot itself never scrolls vertically — that role is handed off to
+     `.refdsl__body` so the console can stay pinned at the top even when the
+     verb reference is expanded. Horizontal still scrolls so narrow viewports
+     don't clip the verb signatures. */
+  overflow-x: auto;
+  overflow-y: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.editor {
+  width: 100%;
+  height: 100%;
+  display: block;
+  position: relative;
+}
+
+.editor__hint {
+  position: absolute;
+  right: 8px;
+  bottom: 4px;
+  padding: 2px 6px;
+  font-size: 10px;
+  color: var(--text-dim);
+  background: rgba(5, 8, 5, 0.7);
+  border: 1px solid var(--border);
+  pointer-events: none;
+}
+
+.editor__hint::before {
+  content: '> ';
+  color: var(--phosphor);
+}
+
+/* ------------------------------------------------------------------------ */
+/* console                                                                    */
+/* ------------------------------------------------------------------------ */
+
+.console {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  padding: 6px 10px;
+  font-size: 11px;
+  max-height: 120px;
+  overflow-y: auto;
+  min-width: 0;
+  /* Pinned: never shrink to make room for the verb reference below. */
+  flex-shrink: 0;
+}
+
+.console__line {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.console__time {
+  color: var(--text-mute);
+  flex-shrink: 0;
+}
+
+.console__text {
+  word-break: break-word;
+  min-width: 0;
+  flex: 1;
+  color: var(--text);
+}
+
+/* Severity prefix chip — class added by Console.tsx, rendered as a tiny
+   bracket-framed [OK] / [INFO] / [ERR] tag. The chip lives inside the line
+   between time and text. */
+.console__tag {
+  flex-shrink: 0;
+  padding: 0 4px;
+  border: 1px solid currentColor;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.console__line--success .console__tag {
+  color: var(--phosphor);
+  text-shadow: 0 0 4px var(--phosphor-glow);
+}
+.console__line--success .console__text {
+  color: var(--text-bright);
+}
+
+.console__line--info .console__tag {
+  color: var(--text-dim);
+}
+.console__line--info .console__text {
+  color: var(--text-dim);
+}
+
+.console__line--error .console__tag {
+  color: var(--danger);
+}
+.console__line--error .console__text {
+  color: var(--danger);
+}
+
+/* ------------------------------------------------------------------------ */
+/* visuals sidebar                                                            */
+/* ------------------------------------------------------------------------ */
+
+.visuals {
+  background: var(--bg);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  min-width: 0;
+  min-height: 0;
+}
+
+.visuals__empty {
+  border: 1px dashed var(--border);
+  padding: 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--text-dim);
+}
+
+.visuals__empty h3 {
+  margin: 0;
+  font-size: 11px;
+  color: var(--text-bright);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.visuals__empty h3::before {
+  content: '// ';
+  color: var(--text-dim);
+}
+
+.visuals__empty p {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+/* ------------------------------------------------------------------------ */
+/* library dropdown                                                           */
+/* ------------------------------------------------------------------------ */
+
+.library {
+  position: relative;
+  z-index: 5;
+}
+
+.library__toggle {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  padding: 8px 10px;
+  font-size: 11px;
+  color: var(--text-bright);
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 100ms ease, background 100ms ease;
+}
+
+.library__toggle:hover,
+.library__toggle.is-open {
+  border-color: var(--border-bright);
+  background: var(--panel-2);
+}
+
+.library__toggle-icon {
+  color: var(--text-dim);
+  font-size: 11px;
+}
+
+.library__toggle-label {
+  font-weight: 700;
+  text-transform: lowercase;
+  letter-spacing: 0.1em;
+  font-size: 11px;
+  color: var(--text-bright);
+}
+
+.library__toggle-count {
+  color: var(--phosphor);
+  font-size: 10px;
+  padding: 1px 6px;
+  border: 1px solid var(--phosphor);
+  min-width: 18px;
+  text-align: center;
+  font-weight: 700;
+  text-shadow: 0 0 4px var(--phosphor-glow);
+}
+
+.library__toggle.is-open .library__toggle-count {
+  background: var(--phosphor-faint);
+}
+
+.library__toggle-caret {
+  color: var(--phosphor);
+  font-size: 10px;
+}
+
+.library__panel {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 320px;
+  overflow-y: auto;
+  background: var(--surface-elev);
+  border: 1px solid var(--border-bright);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7), 0 0 16px var(--phosphor-glow);
+  padding: 4px;
+  z-index: 20;
+}
+
+.library__empty {
+  padding: 10px 8px;
+  font-size: 10px;
+  color: var(--text-dim);
+  line-height: 1.5;
+}
+
+.library__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.library__row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  font-size: 11px;
+  color: var(--text);
+  transition: background 80ms ease, color 80ms ease;
+}
+
+/* Leading caret prefix — > before each row. Hover inverts the whole row
+   to phosphor on black so it reads like a terminal selection bar. */
+.library__row::before {
+  content: '>';
+  color: var(--text-dim);
+  font-weight: 700;
+}
+
+.library__row:hover {
+  background: var(--phosphor);
+  color: var(--bg);
+}
+
+.library__row:hover::before {
+  color: var(--bg);
+}
+
+.library__row-title {
+  color: inherit;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.library__row-load {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  font-weight: 700;
+  transition: color 100ms ease, border-color 100ms ease,
+    box-shadow 100ms ease;
+}
+
+.library__row:hover .library__row-load {
+  color: var(--bg);
+  border-color: var(--bg);
+}
+
+.library__row-load:hover:not(:disabled) {
+  color: var(--phosphor) !important;
+  border-color: var(--phosphor) !important;
+  box-shadow: 0 0 0 1px var(--phosphor), 0 0 10px var(--phosphor-glow);
+}
+
+.library__row-load:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+/* ------------------------------------------------------------------------ */
+/* platter                                                                    */
+/* ------------------------------------------------------------------------ */
+
+.platter {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.platter--a {
+  border-top: 2px solid var(--phosphor);
+}
+
+.platter--b {
+  border-top: 2px solid var(--cyan);
+}
+
+.platter__label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.platter__label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.platter__deck {
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.platter--a .platter__deck {
+  color: var(--phosphor);
+  text-shadow: 0 0 4px var(--phosphor-glow);
+}
+
+.platter--b .platter__deck {
+  color: var(--cyan);
+  text-shadow: 0 0 4px var(--cyan-glow);
+}
+
+/* Deck B paints its matrix in electric cyan; deck A stays phosphor green
+   (defined by the global .platter__matrix rule above). */
+.platter--b .platter__matrix {
+  color: var(--cyan);
+  text-shadow: 0 0 4px var(--cyan-glow);
+}
+
+.platter__deck::before {
+  content: ':: ';
+  color: var(--text-dim);
+}
+
+.platter__deck::after {
+  content: ' ::';
+  color: var(--text-dim);
+}
+
+.platter__eject {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  width: 22px;
+  height: 22px;
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  transition: color 100ms ease, border-color 100ms ease, background 100ms ease;
+}
+
+.platter__eject:hover {
+  color: var(--danger);
+  border-color: var(--danger);
+  background: rgba(255, 53, 53, 0.08);
+}
+
+.platter__title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-bright);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.platter__bpm {
+  font-size: 10px;
+  color: var(--text-dim);
+  letter-spacing: 0.08em;
+}
+
+.platter__rate {
+  color: var(--phosphor);
+}
+
+.platter__disc-wrap {
+  display: grid;
+  place-items: center;
+  padding: 6px 0;
+}
+
+/* The ASCII matrix display. A `<pre>` element with `white-space: pre` so
+   newline-separated rows render as a grid of monospace glyphs. The wrapper
+   itself draws the round disc frame; the matrix's own circular silhouette
+   is shaped by a per-cell mask inside Platter.tsx — the JS mask is the
+   source of truth, the CSS border-radius is purely a decorative outline.
+
+   Courier New is forced explicitly per spec; the rest of the app uses
+   JetBrains Mono. */
+.platter__matrix {
+  width: 100%;
+  max-width: 220px;
+  aspect-ratio: 1 / 1;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* No background, no outer border — the matrix's own circular silhouette
+     (carved by the JS disc mask) is the disc edge. Keeps the visual focus on
+     the glyph field instead of a containing frame. */
+  background: transparent;
+  border: 0;
+  font-family: 'Courier New', Courier, 'Lucida Console', monospace;
+  font-size: clamp(7px, 1.05vw, 10px);
+  line-height: 1;
+  letter-spacing: 0;
+  font-weight: 700;
+  color: var(--phosphor);
+  text-shadow: 0 0 4px var(--phosphor-glow);
+  text-align: center;
+  white-space: pre;
+  user-select: none;
+  pointer-events: none;
+}
+
+.platter__legend {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px 12px;
+  font-size: 11px;
+}
+
+.platter__legend-row {
+  display: grid;
+  /* Three columns: `>` prefix (via ::before), stem name, percentage. The
+     coloured dot column was dropped along with the per-stem palette — stem
+     identity is no longer encoded in the matrix, so the swatch became
+     redundant. */
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  transition: opacity 120ms ease;
+}
+
+.platter__legend-row.is-muted {
+  opacity: 0.4;
+}
+
+.platter__legend-row::before {
+  content: '>';
+  color: var(--text-dim);
+  font-weight: 700;
+}
+
+.platter__legend-name {
+  color: var(--text-dim);
+  text-transform: lowercase;
+}
+
+.platter__legend-pct {
+  color: var(--text-bright);
+  text-align: right;
+  min-width: 24px;
+}
+
+/* ------------------------------------------------------------------------ */
+/* bottom bar                                                                 */
+/* ------------------------------------------------------------------------ */
+
+.bottombar {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 16px;
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+}
+
+.bottombar--empty {
+  grid-template-columns: auto 1fr auto;
+}
+
+.bottombar__progress {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.bottombar__hint {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.bottombar__hint::before {
+  content: '> ';
+  color: var(--phosphor);
+}
+
+.bottombar__hint-overlay {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  right: 12px;
+  width: min(640px, calc(100vw - 24px));
+  background: var(--surface-elev);
+  border: 1px solid var(--border-bright);
+  padding: 14px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7), 0 0 16px var(--phosphor-glow);
+  z-index: 30;
+}
+
+/* Master SYNC PLAY / PAUSE — the only fully filled CTA in the app. Stays
+   phosphor for "play both", switches to amber for "pause" to make the
+   state change obvious without reading the label.
+
+   `min-width` locks the button to its widest possible content ("SYNC PLAY")
+   so flipping to "PAUSE" / "PLAY" doesn't reflow the rest of the bottom bar. */
+.sync-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: transparent;
+  color: var(--phosphor);
+  border: 1px solid var(--phosphor);
+  padding: 8px 14px;
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  cursor: pointer;
+  min-width: 180px;
+  flex-shrink: 0;
+  transition: background 100ms ease, color 100ms ease,
+    box-shadow 100ms ease, transform 60ms ease;
+}
+
+.sync-btn::before {
+  content: '[ ';
+  color: var(--text-dim);
+}
+
+.sync-btn::after {
+  content: ' ]';
+  color: var(--text-dim);
+}
+
+.sync-btn:hover:not(:disabled) {
+  background: var(--phosphor);
+  color: var(--bg);
+  box-shadow: 0 0 0 1px var(--phosphor), 0 0 14px var(--phosphor-glow);
+}
+
+.sync-btn:hover:not(:disabled)::before,
+.sync-btn:hover:not(:disabled)::after {
+  color: var(--bg);
+}
+
+.sync-btn:active:not(:disabled) {
+  transform: translateY(1px);
+  background: var(--phosphor-soft);
+}
+
+.sync-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.sync-btn--pause {
+  color: var(--amber);
+  border-color: var(--amber);
+}
+
+.sync-btn--pause:hover:not(:disabled) {
+  background: var(--amber);
+  color: var(--bg);
+  box-shadow: 0 0 0 1px var(--amber), 0 0 14px var(--amber-glow);
+}
+
+.sync-btn__icon {
+  font-size: 11px;
+}
+
+.sync-btn__label {
+  font-size: 10px;
+}
+
+/* Per-deck progress row inside the bottombar. */
+.deckbar {
+  display: grid;
+  grid-template-columns: auto auto minmax(80px, 1fr) minmax(120px, 240px) auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 11px;
+}
+
+.deckbar__label {
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  font-weight: 700;
+  padding: 1px 6px;
+  border: 1px solid currentColor;
+  color: var(--text-dim);
+}
+
+.deckbar--a .deckbar__label {
+  color: var(--phosphor);
+  text-shadow: 0 0 4px var(--phosphor-glow);
+}
+
+.deckbar--b .deckbar__label {
+  color: var(--cyan);
+  text-shadow: 0 0 4px var(--cyan-glow);
+}
+
+.deckbar__play {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 10px;
+  line-height: 1;
+  flex-shrink: 0;
+  transition: color 100ms ease, border-color 100ms ease,
+    background 100ms ease, box-shadow 100ms ease;
+}
+
+.deckbar__play:hover {
+  border-color: var(--border-bright);
+  color: var(--text-bright);
+}
+
+.deckbar__play.is-playing {
+  color: var(--phosphor);
+  border-color: var(--phosphor);
+  box-shadow: 0 0 0 1px var(--phosphor), 0 0 8px var(--phosphor-glow);
+}
+
+.deckbar--b .deckbar__play.is-playing {
+  color: var(--cyan);
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 1px var(--cyan), 0 0 8px var(--cyan-glow);
+}
+
+.deckbar__title {
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.deckbar__scrub {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  cursor: pointer;
+  width: 100%;
+}
+
+.deckbar__scrub::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 10px;
+  height: 12px;
+  background: var(--phosphor);
+  border: 1px solid var(--bg);
+  cursor: pointer;
+  box-shadow: 0 0 6px var(--phosphor-glow);
+}
+
+.deckbar--b .deckbar__scrub::-webkit-slider-thumb {
+  background: var(--cyan);
+  box-shadow: 0 0 6px var(--cyan-glow);
+}
+
+.deckbar__scrub::-moz-range-thumb {
+  width: 10px;
+  height: 12px;
+  background: var(--phosphor);
+  border: 1px solid var(--bg);
+  cursor: pointer;
+}
+
+.deckbar--b .deckbar__scrub::-moz-range-thumb {
+  background: var(--cyan);
+}
+
+.deckbar__time {
+  font-size: 10px;
+  color: var(--text-dim);
+  min-width: 78px;
+  text-align: right;
+}
+
+/* Crossfader — phosphor on the A side fading to amber on the B side, so
+   the visual gradient mirrors the deck identity colours. */
+.crossfader {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 200px;
+}
+
+.crossfader__end {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  width: 18px;
+  text-align: center;
+}
+
+.crossfader__end--a {
+  color: var(--phosphor);
+  text-shadow: 0 0 4px var(--phosphor-glow);
+}
+
+.crossfader__end--b {
+  color: var(--cyan);
+  text-shadow: 0 0 4px var(--cyan-glow);
+}
+
+.crossfader__end--a::before { content: '['; color: var(--text-dim); }
+.crossfader__end--a::after { content: ']'; color: var(--text-dim); }
+.crossfader__end--b::before { content: '['; color: var(--text-dim); }
+.crossfader__end--b::after { content: ']'; color: var(--text-dim); }
+
+.crossfader__bar {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 5px;
+  background: linear-gradient(
+    90deg,
+    var(--phosphor) 0%,
+    var(--panel-2) 50%,
+    var(--cyan) 100%
+  );
+  border: 1px solid var(--border);
+  cursor: pointer;
+  width: 100%;
+}
+
+.crossfader__bar::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 6px;
+  height: 14px;
+  background: var(--text-bright);
+  border: 1px solid var(--bg);
+  cursor: pointer;
+  box-shadow: 0 0 6px var(--phosphor-glow);
+}
+
+.crossfader__bar::-moz-range-thumb {
+  width: 6px;
+  height: 14px;
+  background: var(--text-bright);
+  border: 1px solid var(--bg);
+  cursor: pointer;
+}
+
+/* ------------------------------------------------------------------------ */
+/* keyboard hint                                                              */
+/* ------------------------------------------------------------------------ */
+
+.kbd-hint__toggle {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  font-size: 11px;
+  padding: 6px 10px;
+  cursor: pointer;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  transition: color 100ms ease, border-color 100ms ease, box-shadow 100ms ease;
+}
+
+.kbd-hint__toggle::before { content: '[ '; color: var(--text-mute); }
+.kbd-hint__toggle::after { content: ' ]'; color: var(--text-mute); }
+
+.kbd-hint__toggle:hover {
+  color: var(--phosphor);
+  border-color: var(--phosphor);
+  box-shadow: 0 0 0 1px var(--phosphor), 0 0 10px var(--phosphor-glow);
+}
+
+.kbd-hint__toggle:hover::before,
+.kbd-hint__toggle:hover::after {
+  color: var(--phosphor);
+}
+
+.kbd-hint {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 18px;
+}
+
+.kbd-hint__close {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  background: var(--surface-elev);
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  width: 22px;
+  height: 22px;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 100ms ease, border-color 100ms ease;
+}
+
+.kbd-hint__close:hover {
+  color: var(--phosphor);
+  border-color: var(--phosphor);
+}
+
+.kbd-hint__col {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.kbd-hint__title {
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--phosphor);
+  margin-bottom: 4px;
+  text-shadow: 0 0 4px var(--phosphor-glow);
+}
+
+.kbd-hint__title::before {
+  content: '-- ';
+  color: var(--text-dim);
+}
+
+.kbd-hint__title::after {
+  content: ' --';
+  color: var(--text-dim);
+}
+
+.kbd-hint__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 11px;
+}
+
+.kbd-hint__name {
+  color: var(--text-dim);
+  text-transform: lowercase;
+}
+
+.kbd-hint__keys {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.kbd-hint__key {
+  display: inline-block;
+  min-width: 22px;
+  padding: 1px 5px;
+  border: 1px solid var(--border-bright);
+  background: var(--panel-2);
+  color: var(--text-bright);
+  font-size: 10px;
+  text-align: center;
+  line-height: 1.4;
+}
+
+.kbd-hint__sep {
+  color: var(--text-mute);
+  font-size: 10px;
+}
+
+.kbd-hint__note {
+  font-size: 10px;
+  color: var(--text-dim);
+  margin-top: 6px;
+  line-height: 1.5;
+}
+
+.kbd-hint__note::before {
+  content: '// ';
+  color: var(--text-mute);
+}
+
+/* ------------------------------------------------------------------------ */
+/* export button + modal                                                      */
+/* ------------------------------------------------------------------------ */
+
+.export-btn {
+  background: transparent;
+  border: 1px solid var(--phosphor);
+  color: var(--phosphor);
+  padding: 7px 12px;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  cursor: pointer;
+  font-weight: 700;
+  text-transform: uppercase;
+  transition: background 100ms ease, color 100ms ease,
+    box-shadow 100ms ease;
+}
+
+.export-btn::before { content: '[ '; color: var(--text-dim); }
+.export-btn::after { content: ' ]'; color: var(--text-dim); }
+
+.export-btn:hover:not(:disabled) {
+  background: var(--phosphor);
+  color: var(--bg);
+  box-shadow: 0 0 0 1px var(--phosphor), 0 0 12px var(--phosphor-glow);
+}
+
+.export-btn:hover:not(:disabled)::before,
+.export-btn:hover:not(:disabled)::after {
+  color: var(--bg);
+}
+
+.export-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 8, 5, 0.78);
+  backdrop-filter: blur(2px);
+  display: grid;
+  place-items: center;
+  z-index: 100;
+}
+
+.modal__card {
+  background: var(--surface-elev);
+  border: 1px solid var(--border-bright);
+  box-shadow: 0 0 24px var(--phosphor-glow);
+  padding: 20px;
+  width: min(420px, 92vw);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.modal__title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--phosphor);
+  text-shadow: 0 0 4px var(--phosphor-glow);
+}
+
+.modal__title::before {
+  content: ':: ';
+  color: var(--text-dim);
+}
+
+.modal__title::after {
+  content: ' ::';
+  color: var(--text-dim);
+}
+
+.modal__hint {
+  margin: 0;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.modal__choices {
+  border: 1px solid var(--border);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+
+.modal__choices legend {
+  padding: 0 6px;
+  font-size: 10px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+.modal__choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  cursor: pointer;
+  color: var(--text);
+}
+
+.modal__choice input[type="radio"] {
+  accent-color: var(--phosphor);
+}
+
+.modal__actions {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.modal__error {
+  background: rgba(255, 53, 53, 0.08);
+  border: 1px solid rgba(255, 53, 53, 0.4);
+  color: var(--danger);
+  padding: 6px 10px;
+  font-size: 11px;
+}
+
+.modal__error::before {
+  content: '[ERR] ';
+  font-weight: 700;
+}
+
+/* ------------------------------------------------------------------------ */
+/* verb reference                                                             */
+/* ------------------------------------------------------------------------ */
+
+.refdsl {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  /* When open, the reference body owns the remaining vertical space inside
+     the editor foot and scrolls internally. */
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.refdsl__toggle {
+  align-self: flex-start;
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  font-size: 11px;
+  padding: 4px 8px;
+  cursor: pointer;
+  letter-spacing: 0.08em;
+  transition: color 100ms ease, border-color 100ms ease;
+}
+
+.refdsl__toggle::before {
+  content: '> ';
+  color: var(--phosphor);
+}
+
+.refdsl__toggle:hover {
+  color: var(--text-bright);
+  border-color: var(--border-bright);
+}
+
+.refdsl__body {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 12px;
+  padding: 6px 0 2px;
+  min-width: 0;
+  /* Scrolls inside its own pane so the console above it stays visible. */
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.refdsl__section-title {
+  font-size: 10px;
+  color: var(--phosphor);
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  margin-bottom: 4px;
+  text-shadow: 0 0 4px var(--phosphor-glow);
+}
+
+.refdsl__section-title::before {
+  content: '-- ';
+  color: var(--text-dim);
+}
+
+.refdsl__section-title::after {
+  content: ' --';
+  color: var(--text-dim);
+}
+
+.refdsl__list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.refdsl__row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+  min-width: 0;
+}
+
+.refdsl__sig,
+.refdsl__desc,
+.refdsl__example {
+  overflow-wrap: anywhere;
+}
+
+.refdsl__sig {
+  color: var(--phosphor);
+  font-size: 11px;
+  text-shadow: 0 0 3px var(--phosphor-glow);
+}
+
+.refdsl__desc {
+  color: var(--text-dim);
+  font-size: 11px;
+}
+
+.refdsl__example {
+  color: var(--amber);
+  font-size: 10px;
+}
+
+.refdsl__example::before {
+  content: '> ';
+  color: var(--text-dim);
+}

@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# Node
+node_modules/
+dist/
+.vite/
+
+# Strand cache (stems, jobs, temp)
+cache/
+
+# Local-only project artefacts (reference images, planning docs).
+reference/
+PRD.md
+
+# OS
+.DS_Store
+
+# Editors
+.idea/
+.vscode/
+
+# Demucs / torch model downloads happen in the user's torch hub cache,
+# but if anyone runs demucs with --out=. it can litter wavs here:
+*.wav
+!apps/**/*.wav

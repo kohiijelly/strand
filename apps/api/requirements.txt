@@ -1,0 +1,28 @@
+# Strand API + worker dependencies.
+# Pinned generously so a fresh `pip install` resolves the same set the dev box used.
+# Demucs ships its own torch dependency; we let it pick the version it wants.
+
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+pydantic==2.10.4
+
+# Job queue
+redis==5.2.1
+rq==2.1.0
+
+# python.org Python on macOS doesn't trust the system CA bundle — yt-dlp's
+# HTTPS calls fail without this. We point ssl at certifi in worker.py.
+certifi>=2024.0.0
+
+# Pipeline
+yt-dlp>=2026.3.17  # YouTube breaks yt-dlp every couple months; keep this floor recent
+demucs==4.0.1
+numpy<2  # demucs still prefers numpy 1.x; pin until upstream catches up
+soundfile==0.12.1
+
+# Optional: librosa for BPM + downbeat detection. The Week 1 milestone allows a
+# placeholder BPM, and librosa drags in numba/llvmlite which doesn't always have
+# a prebuilt wheel for every Python/macOS combination. Install separately with:
+#     pip install librosa
+# The pipeline auto-detects librosa at runtime and falls back to placeholder
+# values when it's missing.
